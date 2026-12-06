@@ -1,0 +1,24 @@
+Training the selected model (gradient boosting, metadata parameters)...
+  CV Logistic regression  PR-AUC 0.4044  {'C': 0.1, 'class_weight': None, 'l1_ratio': 1.0}
+  CV Random forest        PR-AUC 0.4452  {'n_estimators': 400, 'min_samples_leaf': 5, 'max_features': 'sqrt', 'max_depth': None, 'class_weight': None}
+  CV Gradient boosting    PR-AUC 0.4512  {'min_samples_leaf': 50, 'max_leaf_nodes': 31, 'max_iter': 400, 'learning_rate': 0.05, 'l2_regularization': 1.0, 'class_weight': None}
+Rows: train 36,168, test 9,043; trees fitted 118; threshold 0.137
+Confusion matrix (test): {'tn': 6973, 'fp': 1012, 'fn': 412, 'tp': 646}
+Gain (test): {'top_10pct': 0.448, 'top_20pct': 0.6342, 'top_30pct': 0.7193}
+
+metric     retrained  metadata     diff
+accuracy      0.8425    0.8425  +0.0000
+precision     0.3896    0.3896  +0.0000
+recall        0.6106    0.6106  +0.0000
+f1            0.4757    0.4757  +0.0000
+roc_auc       0.8062    0.8062  +0.0000
+pr_auc        0.4715    0.4715  +0.0000
+
+Reproduction check: PASS
+Saved to C:\Users\hp\Desktop\Fall_2026\PDA\Project_Final_PDA\analytics_project\models\retrained_model.pkl
+
+Predictions for 3 sample clients (retrained_model.pkl):
+  age 31, blue-collar  poutcome=unknown  -> p=0.030  do not call
+  age 27, unknown      poutcome=failure  -> p=0.200  call
+  age 39, services     poutcome=success  -> p=0.700  call
+exit 0

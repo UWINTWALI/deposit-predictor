@@ -1,0 +1,8 @@
+# docker compose up --build    -> http://localhost:8000
+services:
+  deposit-predictor:
+    build: .
+    image: deposit-predictor:1.0.0
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

@@ -1,0 +1,20 @@
+# keep the image small: the service needs only src/, app/ and the final model
+data/
+notebooks/
+reports/
+docs/
+tests/
+models/retrained_model.pkl
+models/.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.txt
+!requirements.txt
+*.md
+Dockerfile
+docker-compose.yml
+.dockerignore

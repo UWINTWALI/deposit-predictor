@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deposit Predictor</title>
+  <meta name="description" content="Estimate a bank client's chance of subscribing to a term deposit, before the call.">
+  <script>
+    // apply the saved theme before the page paints (no flash)
+    try {
+      const s = JSON.parse(localStorage.getItem("dp-settings") || "{}");
+      if (s.theme === "light" || s.theme === "dark") document.documentElement.dataset.theme = s.theme;
+      if (s.density === "compact") document.documentElement.dataset.density = "compact";
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- inline icon set (one place, reused with <use>) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <!-- ======================= side navigation ======================= -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="#/home">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><path d="M9 20.5l5-5 3.5 3.5L23 12.5" /></svg>
+      </span>
+      <span><strong>Deposit Predictor</strong><small id="side-version">model v1.0.0</small></span>
+    </a>
+
+    <nav class="nav">
+      <p class="nav-label">Workspace</p>
+      <a href="#/home" data-route="home"><svg><use href="#i-home"/></svg>Home</a>
+      <a href="#/score" data-route="score"><svg><use href="#i-target"/></svg>Score a client</a>
+      <a href="#/batch" data-route="batch"><svg><use href="#i-list"/></svg>Batch call list</a>
+      <a href="#/metrics" data-route="metrics"><svg><use href="#i-chart"/></svg>Model metrics</a>
+      <p class="nav-label">Learn</p>
+      <a href="#/tutorial" data-route="tutorial"><svg><use href="#i-book"/></svg>Tutorial</a>
+      <a href="#/about" data-route="about"><svg><use href="#i-info"/></svg>About</a>
+      <p class="nav-label">App</p>
+      <a href="#/settings" data-route="settings"><svg><use href="#i-gear"/></svg>Settings</a>
+      <a href="/docs" target="_blank" rel="noopener"><svg><use href="#i-code"/></svg>API docs</a>
+    </nav>
+
+    <div class="side-foot">
+      <span class="status" id="status"><i></i>Connecting…</span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch light or dark theme">
+        <svg class="sun"><use href="#i-sun"/></svg><svg class="moon"><use href="#i-moon"/></svg>
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="content">
+    <!-- ======================= top bar ======================= -->
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+        <svg><use href="#i-menu"/></svg>
+      </button>
+      <div class="page-head">
+        <h1 id="page-title">Home</h1>
+        <p id="page-sub" class="muted"></p>
+      </div>
+      <a class="btn primary top-cta" href="#/score" data-cta="new">New estimate</a>
+    </header>
+
+    <main id="main" tabindex="-1">
+
+      <!-- ======================= HOME ======================= -->
+      <section class="view" data-view="home" data-title="Home" data-sub="Your term deposit campaign assistant">
+        <div class="hero card">
+          <p class="eyebrow">For term deposit campaigns</p>
+          <h2>A clearer view of who is ready to save</h2>
+          <p class="lead">Deposit Predictor looks at what the bank already knows about each client and estimates how likely they are to open a term deposit, so your team can begin with the conversations that matter most.</p>
+          <div class="cta-row">
+            <a class="btn primary lg" href="#/score">Score a client <svg><use href="#i-arrow"/></svg></a>
+            <button class="btn secondary lg" type="button" data-action="try-example">Try It</button>
+            <a class="btn ghost lg" href="#/tutorial">How it works</a>
+          </div>
+        </div>
+
+        <div class="stats" id="home-stats">
+          <div class="stat card"><span class="stat-num" data-stat="reach20">–</span><span class="stat-text">of subscribers reached by calling the <strong>top 20%</strong> of the list</span></div>
+          <div class="stat card"><span class="stat-num" data-stat="recall">–</span><span class="stat-text">of subscribers <strong>found</strong> by the calling rule</span></div>
+          <div class="stat card"><span class="stat-num" data-stat="lift">–</span><span class="stat-text">better ranking than <strong>random calling</strong></span></div>
+        </div>
+
+        <h3 class="section-title">What you can do</h3>
+        <div class="features">
+          <a class="feature card" href="#/score"><span class="feature-icon"><svg><use href="#i-target"/></svg></span>
+            <strong>Score one client</strong><span class="muted">Fill a short form and get a clear call or not now advice.</span></a>
+          <a class="feature card" href="#/batch"><span class="feature-icon"><svg><use href="#i-list"/></svg></span>
+            <strong>Build a call list</strong><span class="muted">Upload a CSV and download your clients ranked from most to least promising.</span></a>
+          <a class="feature card" href="#/metrics"><span class="feature-icon"><svg><use href="#i-chart"/></svg></span>
+            <strong>Check the model</strong><span class="muted">See how it was tested, how the threshold was set and where it is weak.</span></a>
+        </div>
+
+        <div class="card purpose">
+          <div>
+            <h3>Why this exists</h3>
+            <p class="muted">Only about <strong data-stat="base">1 in 9</strong> clients said yes in past campaigns.
+              Calling everyone wastes time and annoys uninterested clients. The model learned from 45,211 past calls
+              which profiles tend to subscribe, using only facts known before dialling.</p>
+          </div>
+          <a class="btn secondary" href="#/about">Read more</a>
+        </div>
+      </section>
+
+      <!-- ======================= SCORE ======================= -->
+      <section class="view" data-view="score" data-title="Score a client" data-sub="Fill in what you know before the call">
+        <div class="score-layout">
+          <form id="client-form" class="card form-card" novalidate>
+            <div class="form-top">
+              <p class="muted small">All fields are required</p>
+              <button type="button" class="btn ghost sm" data-action="fill-example">Fill example</button>
+            </div>
+            <p id="form-error" class="alert" role="alert" hidden></p>
+
+            <fieldset>
+              <legend>Client</legend>
+              <div class="grid">
+                <div class="field"><label for="age">Age</label>
+                  <input id="age" name="age" type="number" inputmode="numeric" placeholder="35">
+                  <small class="hint">18 to 95 years</small><small class="error" data-for="age"></small></div>
+                <div class="field"><label for="job">Job</label>
+                  <select id="job" name="job"></select><small class="error" data-for="job"></small></div>
+                <div class="field"><label for="marital">Marital status</label>
+                  <select id="marital" name="marital"></select><small class="error" data-for="marital"></small></div>
+                <div class="field"><label for="education">Education</label>
+                  <select id="education" name="education"></select><small class="error" data-for="education"></small></div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Finances</legend>
+              <div class="grid">
+                <div class="field"><label for="balance">Average yearly balance in EUR</label>
+                  <input id="balance" name="balance" type="number" inputmode="numeric" placeholder="1200">
+                  <small class="hint">Negative means overdrawn</small><small class="error" data-for="balance"></small></div>
+                <div class="field"><span class="label" id="default-label">Credit in default</span>
+                  <div class="choice" role="radiogroup" aria-labelledby="default-label" data-name="default"></div>
+                  <small class="error" data-for="default"></small></div>
+                <div class="field"><span class="label" id="housing-label">Housing loan</span>
+                  <div class="choice" role="radiogroup" aria-labelledby="housing-label" data-name="housing"></div>
+                  <small class="error" data-for="housing"></small></div>
+                <div class="field"><span class="label" id="loan-label">Personal loan</span>
+                  <div class="choice" role="radiogroup" aria-labelledby="loan-label" data-name="loan"></div>
+                  <small class="error" data-for="loan"></small></div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Campaign</legend>
+              <div class="grid">
+                <div class="field"><label for="contact">Contact type</label>
+                  <select id="contact" name="contact"></select><small class="error" data-for="contact"></small></div>
+                <div class="field"><label for="month">Month of the call</label>
+                  <select id="month" name="month"></select><small class="error" data-for="month"></small></div>
+                <div class="field"><label for="day">Day of the month</label>
+                  <input id="day" name="day" type="number" inputmode="numeric" placeholder="1 to 31">
+                  <small class="error" data-for="day"></small></div>
+                <div class="field"><label for="campaign">Calls in this campaign</label>
+                  <input id="campaign" name="campaign" type="number" inputmode="numeric" placeholder="1">
+                  <small class="hint">Including the planned call</small><small class="error" data-for="campaign"></small></div>
+                <div class="field"><label for="previous">Contacts in earlier campaigns</label>
+                  <input id="previous" name="previous" type="number" inputmode="numeric" placeholder="0">
+                  <small class="error" data-for="previous"></small></div>
+                <div class="field"><label for="pdays">Days since last contact</label>
+                  <input id="pdays" name="pdays" type="number" inputmode="numeric" placeholder="180">
+                  <label class="check"><input id="never" type="checkbox"> Never contacted before</label>
+                  <small class="error" data-for="pdays"></small></div>
+                <div class="field"><label for="poutcome">Result of the last campaign</label>
+                  <select id="poutcome" name="poutcome"></select><small class="error" data-for="poutcome"></small></div>
+              </div>
+            </fieldset>
+
+            <div class="form-actions">
+              <button type="submit" class="btn primary lg" id="estimate-btn">Estimate chance</button>
+              <button type="reset" class="btn ghost" id="reset-btn">Clear form</button>
+            </div>
+          </form>
+
+          <aside class="result-col">
+            <div class="card result-card" id="result-card" aria-live="polite">
+              <div class="empty" id="result-empty">
+                <span class="feature-icon big"><svg><use href="#i-target"/></svg></span>
+                <strong>No estimate yet</strong>
+                <p class="muted small">Fill in the form or press Try It</p>
+                <button type="button" class="btn secondary sm" data-action="try-example">Try It</button>
+              </div>
+              <div class="result" id="result" hidden>
+                <p class="muted small">Chance of subscribing</p>
+                <div class="gauge">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="track" cx="60" cy="60" r="52"/>
+                    <circle class="fill" id="gauge-fill" cx="60" cy="60" r="52"/>
+                    <line class="mark" id="gauge-mark" x1="104" y1="60" x2="118" y2="60"/>
+                  </svg>
+                  <span class="gauge-num" id="pct">0%</span>
+                </div>
+                <p class="chip" id="decision"></p>
+                <p class="small" id="band"></p>
+                <p class="muted small" id="threshold-note"></p>
+                <div class="result-actions">
+                  <button type="button" class="btn ghost sm" id="copy-btn">Copy result</button>
+                  <button type="button" class="btn ghost sm" id="another-btn">Score another</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card history" id="history-card" hidden>
+              <div class="row-between"><strong>Recent estimates</strong>
+                <button type="button" class="btn ghost sm" id="clear-history">Clear</button></div>
+              <ol id="history-list"></ol>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ======================= BATCH ======================= -->
+      <section class="view" data-view="batch" data-title="Batch call list" data-sub="Rank many clients at once">
+        <div class="card">
+          <h3>1. Add clients</h3>
+          <p class="muted">Upload a CSV with the 15 client columns below and up to 1,000 rows. Extra columns are ignored.</p>
+          <div class="guide">
+            <div class="row-between wrap"><strong class="small">File format · one example row</strong>
+              <span class="muted small">Comma or semicolon separated · values written exactly as shown</span></div>
+            <div class="table-wrap"><table class="table guide-table" id="guide-table"><thead></thead><tbody></tbody></table></div>
+            <p class="muted small guide-note">Use <code>-1</code> in pdays when the client was never contacted before. Text values are lower case, such as <code>blue-collar</code> or <code>unknown</code>.</p>
+          </div>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="csv-input" accept=".csv,text/csv">
+            <svg><use href="#i-upload"/></svg>
+            <span><strong>Choose a CSV file</strong> or drag it here</span>
+            <small class="muted" id="file-name">No file chosen</small>
+          </label>
+          <div class="cta-row">
+            <button type="button" class="btn secondary" id="load-samples">Use sample clients</button>
+            <button type="button" class="btn ghost" id="template-btn"><svg><use href="#i-download"/></svg>Download template</button>
+          </div>
+          <p class="alert" id="batch-error" role="alert" hidden></p>
+          <p class="note" id="batch-note" hidden></p>
+        </div>
+
+        <div class="card" id="batch-results" hidden>
+          <div class="row-between wrap">
+            <h3>2. Your call list</h3>
+            <button type="button" class="btn primary" id="download-list"><svg><use href="#i-download"/></svg>Download call list</button>
+          </div>
+          <div class="chips" id="batch-summary"></div>
+          <div class="table-wrap">
+            <table class="table" id="batch-table">
+              <thead><tr><th>Rank</th><th>Chance</th><th>Advice</th><th>Age</th><th>Job</th><th>Last result</th><th>Month</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= METRICS ======================= -->
+      <section class="view" data-view="metrics" data-title="Model metrics" data-sub="Tested on 9,043 clients the model never saw">
+        <div class="kpis" id="kpis"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Model comparison</h3>
+            <p class="muted small">PR-AUC from 5-fold cross validation. Higher is better and the marks show the spread across folds.</p>
+            <div class="bars" id="model-bars"></div>
+            <p class="note small">The top three are practically tied. Gradient boosting was kept because it is faster and simpler to run.</p>
+          </div>
+
+          <div class="card">
+            <div class="row-between wrap">
+              <h3>Calling threshold</h3>
+              <div class="segmented" role="tablist" id="thr-toggle">
+                <button type="button" role="tab" data-thr="chosen" aria-selected="true">Chosen</button>
+                <button type="button" role="tab" data-thr="default" aria-selected="false">Default 0.5</button>
+              </div>
+            </div>
+            <p class="muted small" id="thr-text"></p>
+            <div class="cm" id="cm"></div>
+            <div class="mini-kpis" id="thr-kpis"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Call list gain</h3>
+            <p class="muted small">Share of all subscribers reached by calling the top of the ranked list</p>
+            <div class="gain" id="gain"></div>
+            <p class="muted small">Bars show the model order and the dashed line shows random calling</p>
+          </div>
+          <div class="card">
+            <h3>What a score means</h3>
+            <p class="muted small">Test clients grouped by score and the share who subscribed</p>
+            <div class="table-wrap"><table class="table" id="bands"><thead><tr><th>Score</th><th>Clients</th><th>Subscribed</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Known weakness</h3>
+            <p class="muted small">Campaigns changed between 2008 and 2010 and the model is weakest on the earliest periods. Retrain before each new campaign.</p>
+            <div class="table-wrap"><table class="table" id="time"><thead><tr><th>Period</th><th>Clients</th><th>Subscribed</th><th>ROC-AUC</th><th>PR-AUC</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="card">
+            <h3>Model details</h3>
+            <dl class="details" id="model-details"></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= TUTORIAL ======================= -->
+      <section class="view" data-view="tutorial" data-title="Tutorial" data-sub="Four steps from a client to a decision">
+        <ol class="steps">
+          <li class="card step"><span class="step-num">1</span><div>
+            <h3>Open Score a client</h3>
+            <p class="muted">Use the side menu or the <strong>New estimate</strong> button. On a phone, tap the ☰ button.</p></div></li>
+          <li class="card step"><span class="step-num">2</span><div>
+            <h3>Fill in what you know</h3>
+            <p class="muted">Describe the client, their finances and the campaign. Tick <strong>Never contacted before</strong> for new clients and the related fields fill in for you.</p></div></li>
+          <li class="card step"><span class="step-num">3</span><div>
+            <h3>Read the result</h3>
+            <p class="muted">The ring shows the chance of subscribing and the small mark is the calling threshold at 13.7%. Above it the advice is <strong>Call</strong>.</p></div></li>
+          <li class="card step"><span class="step-num">4</span><div>
+            <h3>Build a call list</h3>
+            <p class="muted">Upload a CSV in <strong>Batch call list</strong>, download the ranked list and call from the top.</p></div></li>
+        </ol>
+        <div class="cta-row center"><button class="btn primary lg" type="button" data-action="try-example">Try It <svg><use href="#i-arrow"/></svg></button></div>
+
+        <h3 class="section-title">Field guide</h3>
+        <div class="card">
+          <dl class="glossary">
+            <dt>Age</dt><dd>Client age in years, from 18 to 95</dd>
+            <dt>Job, marital status, education</dt><dd>Client profile. Not known is a valid answer</dd>
+            <dt>Average yearly balance</dt><dd>Average balance in euros. Negative means overdrawn</dd>
+            <dt>Default, housing and personal loan</dt><dd>Whether the client has these today</dd>
+            <dt>Contact type</dt><dd>Mobile or landline</dd>
+            <dt>Month and day</dt><dd>When the call is planned</dd>
+            <dt>Calls in this campaign</dt><dd>Calls to this client in this campaign, including this one</dd>
+            <dt>Contacts in earlier campaigns</dt><dd>Contacts before this campaign</dd>
+            <dt>Days since last contact</dt><dd>Days since the last earlier contact</dd>
+            <dt>Result of the last campaign</dt><dd>Success, failure, other or not known</dd>
+          </dl>
+        </div>
+        <div class="card note-card"><strong>Good to know</strong>
+          <p class="muted">Call length is not asked for because it is only known after the call.
+            The score sets the order of calls. It is not a promise and should never be the only reason to treat a client differently.</p></div>
+      </section>
+
+      <!-- ======================= ABOUT ======================= -->
+      <section class="view" data-view="about" data-title="About" data-sub="Purpose, data, method and limits">
+        <div class="two-col">
+          <div class="card"><h3>Purpose</h3>
+            <p class="muted">Help a bank's call centre decide <strong>who to call first</strong> in a term deposit campaign.
+              Calling the most promising clients first finds more subscribers with fewer calls.</p></div>
+          <div class="card"><h3>Data</h3>
+            <p class="muted">UCI Bank Marketing dataset by Moro, Cortez and Rita, 2014, under CC BY 4.0.
+              45,211 phone contacts of a Portuguese bank from 2008 to 2010, of which 11.7% subscribed.</p></div>
+          <div class="card"><h3>Method</h3>
+            <p class="muted">Logistic regression, random forest and gradient boosting were tuned with 5-fold cross validation and compared by PR-AUC.
+              Gradient boosting won. The 13.7% calling threshold was set on training data to find at least 60% of subscribers.</p></div>
+          <div class="card"><h3>Limits and responsible use</h3>
+            <ul class="muted list">
+              <li>Campaigns change over time, so retrain before each one</li>
+              <li>About 6 in 10 recommended calls still end in no</li>
+              <li>Use the score to order calls, never to deny a service</li>
+              <li>Client data is personal, so keep the app inside the bank network</li>
+            </ul></div>
+        </div>
+        <div class="cta-row"><a class="btn secondary" href="#/metrics">See the metrics</a><a class="btn ghost" href="/docs" target="_blank" rel="noopener">API documentation</a></div>
+      </section>
+
+      <!-- ======================= SETTINGS ======================= -->
+      <section class="view" data-view="settings" data-title="Settings" data-sub="Saved on this device only">
+        <div class="card settings">
+          <div class="setting">
+            <div><strong>Theme</strong><p class="muted small">Light, dark or match your system</p></div>
+            <div class="segmented" id="set-theme">
+              <button type="button" data-value="system">System</button>
+              <button type="button" data-value="light">Light</button>
+              <button type="button" data-value="dark">Dark</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div><strong>Density</strong><p class="muted small">Compact fits more on the screen</p></div>
+            <div class="segmented" id="set-density">
+              <button type="button" data-value="comfortable">Comfortable</button>
+              <button type="button" data-value="compact">Compact</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div><strong>Field hints</strong><p class="muted small">Short help under some form fields</p></div>
+            <label class="switch"><input type="checkbox" id="set-hints"><span></span></label>
+          </div>
+          <div class="setting">
+            <div><strong>Precise percentages</strong><p class="muted small">Show 70.0% instead of 70%</p></div>
+            <label class="switch"><input type="checkbox" id="set-decimals"><span></span></label>
+          </div>
+          <div class="setting">
+            <div><strong>Recent estimates</strong><p class="muted small">Keep your last 5 estimates in this browser</p></div>
+            <label class="switch"><input type="checkbox" id="set-history"><span></span></label>
+          </div>
+          <div class="setting">
+            <div><strong>Reset</strong><p class="muted small">Restore defaults and clear saved estimates</p></div>
+            <button type="button" class="btn ghost" id="reset-settings">Reset settings</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================= footer ======================= -->
+    <footer class="footer">
+      <div class="foot-main">
+        <strong>Deposit Predictor</strong>
+        <nav class="foot-links"><a href="#/about">About</a><a href="#/tutorial">Tutorial</a><a href="#/metrics">Metrics</a><a href="/docs" target="_blank" rel="noopener">API</a></nav>
+      </div>
+      <p class="muted small">2026 · Data: UCI Bank Marketing (CC BY 4.0) · Estimates are a ranking aid, not a promise.</p>
+    </footer>
+  </div>
+</div>
+
+<dialog class="modal" id="modal" aria-labelledby="modal-title" aria-describedby="modal-text">
+  <div class="modal-head"><span class="modal-icon" aria-hidden="true">!</span><h3 id="modal-title">Something is wrong</h3></div>
+  <p class="muted" id="modal-text"></p>
+  <ul class="modal-list" id="modal-list"></ul>
+  <div class="modal-actions">
+    <button type="button" class="btn ghost" id="modal-template"><svg><use href="#i-download"/></svg>Download template</button>
+    <button type="button" class="btn primary" id="modal-close">Got it</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="/static/js/core.js"></script>
+<script src="/static/js/score.js"></script>
+<script src="/static/js/batch.js"></script>
+<script src="/static/js/metrics.js"></script>
+<script src="/static/js/main.js"></script>
+</body>
+</html>

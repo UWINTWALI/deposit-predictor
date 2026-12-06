@@ -1,0 +1,11 @@
+# local only, never pushed
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+models/retrained_model.pkl
+
+# course submission only
+AI_USE_STATEMENT.md
