@@ -6,6 +6,12 @@ Deposit Predictor estimates how likely a bank client is to open a term deposit,
 using only what the bank knows before the call. Call centres can use it to start
 with the clients most likely to say yes.
 
+**Live app:** <https://deposit-predictor.onrender.com/>
+(API health check: <https://deposit-predictor.onrender.com/health>)
+
+> Hosted on Render's free tier, so the first request after a quiet spell can
+> take up to a minute while the server wakes up.
+
 ![Deposit Predictor home page](docs/figures/app_home.png)
 
 ## Quick start
